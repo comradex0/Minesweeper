@@ -479,6 +479,26 @@ int main()
                     }
                 }
             }
+            // Difficulty and restart keys
+if (const auto* key = event->getIf<sf::Event::KeyPressed>())
+{
+    if (key->code == sf::Keyboard::Key::Num1)
+    {
+        startNewGame(9, 9, 10);       // Beginner
+    }
+    else if (key->code == sf::Keyboard::Key::Num2)
+    {
+        startNewGame(16, 16, 40);     // Intermediate
+    }
+    else if (key->code == sf::Keyboard::Key::Num3)
+    {
+        startNewGame(16, 30, 99);     // Expert
+    }
+    else if (key->code == sf::Keyboard::Key::R)
+    {
+        startNewGame(rows, cols, totalMines);   // same difficulty
+    }
+}
         }
 
         if (timerRunning)
