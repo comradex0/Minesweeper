@@ -8,7 +8,7 @@
 #include <ctime>               // time, used to seed rand
 #include <iostream>            
 
-// ---- Constants ----
+// Constants
 
 // Largest board (Expert); the arrays are sized to this
 const int Max_Rows = 16;
@@ -29,7 +29,7 @@ const int playing = 0;
 const int won = 1;
 const int lost = 2;
 
-// ---- Game data ----
+// Game variables
 
 // Board data, indexed [row][col]. Only the top-left rows x cols area is used.
 bool isMine[Max_Rows][Max_Cols];         // square holds a mine
@@ -68,7 +68,7 @@ const sf::Color numberColors[9] = {
     sf::Color(100, 100, 100)   // 8 grey
 };
 
-// ---- Game logic ----
+// Game logic
 
 // True if (row, col) is on the current board. Check before indexing the arrays.
 bool isInsideBoard(int row, int col)
@@ -297,7 +297,7 @@ void handleRightClick(int row, int col)
     }
 }
 
-// ---- Drawing ----
+//Drawing
 
 // Draws text at (x, y): centred on that point if centered is true, otherwise top-left aligned.
 void drawText(sf::RenderWindow& window, const sf::Font& font,
@@ -405,7 +405,7 @@ void drawBoard(sf::RenderWindow& window, const sf::Font& font)
     }
 }
 
-// ---- Main ----
+// Main
 
 int main()
 {
@@ -479,26 +479,27 @@ int main()
                     }
                 }
             }
+
             // Difficulty and restart keys
-if (const auto* key = event->getIf<sf::Event::KeyPressed>())
-{
-    if (key->code == sf::Keyboard::Key::Num1)
-    {
-        startNewGame(9, 9, 10);       // Beginner
-    }
-    else if (key->code == sf::Keyboard::Key::Num2)
-    {
-        startNewGame(16, 16, 40);     // Intermediate
-    }
-    else if (key->code == sf::Keyboard::Key::Num3)
-    {
-        startNewGame(16, 30, 99);     // Expert
-    }
-    else if (key->code == sf::Keyboard::Key::R)
-    {
-        startNewGame(rows, cols, totalMines);   // same difficulty
-    }
-}
+            if (const auto* key = event->getIf<sf::Event::KeyPressed>())
+            {
+                if (key->code == sf::Keyboard::Key::Num1)
+                {
+                    startNewGame(9, 9, 10);       // Beginner
+                }
+                else if (key->code == sf::Keyboard::Key::Num2)
+                {
+                    startNewGame(16, 16, 40);     // Intermediate
+                }
+                else if (key->code == sf::Keyboard::Key::Num3)
+                {
+                    startNewGame(16, 30, 99);     // Expert
+                }
+                else if (key->code == sf::Keyboard::Key::R)
+                {
+                    startNewGame(rows, cols, totalMines);   // same difficulty
+                }
+            }
         }
 
         if (timerRunning)
