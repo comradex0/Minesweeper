@@ -410,7 +410,7 @@ void drawBoard(sf::RenderWindow& window, const sf::Font& font)
 int main()
 {
     // Seed rand so mines differ between runs
-    srand((unsigned int)time(nullptr));
+    srand((unsigned int)time(0));
 
     sf::RenderWindow window(sf::VideoMode({ Window_W, Window_H }), "Minesweeper");
     window.setFramerateLimit(60);
