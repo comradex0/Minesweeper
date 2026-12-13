@@ -8,6 +8,7 @@
 #include <cstdlib>             // rand, srand
 #include <ctime>               // time, used to seed rand
 #include <iostream>
+#include <cmath>
 
 // Constants
 
@@ -39,8 +40,8 @@ const int screenGame = 3;
 // Difficulty levels (the mines array is sorted so binary search can be used on it)
 const int Levels = 3;
 const std::string levelNames[Levels] = { "Beginner", "Intermediate", "Expert" };
-const int levelRows[Levels]  = { 9, 16, 16 };
-const int levelCols[Levels]  = { 9, 16, 30 };
+const int levelRows[Levels] = { 9, 16, 16 };
+const int levelCols[Levels] = { 9, 16, 30 };
 const int levelMines[Levels] = { 10, 40, 99 };   // sorted, smallest to largest
 
 // Game variables
@@ -551,8 +552,7 @@ void drawMenu(sf::RenderWindow& window, const sf::Font& font, int hovered)
     float decoX = (Window_W - DecoCols * Cell) / 2.f;
     drawDecoBoard(window, font, decoX, 435.f);
 
-    drawText(window, font, "Built with C++ and SFML", 14, sf::Color(150, 160, 185),
-        Window_W / 2.f, 550.f, true);
+   
 }
 
 // Difficulty page
@@ -909,7 +909,7 @@ int main()
                         startNewGame(rows, cols, totalMines);   // same difficulty
                     }
                     else if (key->code == sf::Keyboard::Key::M ||
-                             key->code == sf::Keyboard::Key::Escape)
+                        key->code == sf::Keyboard::Key::Escape)
                     {
                         currentScreen = screenMenu;
                     }
