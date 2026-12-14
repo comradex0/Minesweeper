@@ -42,15 +42,16 @@ Semester project for Programming Fundamentals at FAST-NUCES.
 
 1. Download SFML 3.0 for **Visual C++ 17 (2022), 64-bit** from the [SFML website](https://www.sfml-dev.org/download/) and extract it.
 2. Create an empty C++ project and add `main.cpp`. Set the platform to **x64**.
-3. In the project properties:
+3. Download the title.png and howto.png from the repo for better visuals.
+4. In the project properties:
    - **C/C++ > Language > C++ Language Standard:** ISO C++17 or newer
    - **C/C++ > General > Additional Include Directories:** the SFML `include` folder
    - **Linker > General > Additional Library Directories:** the SFML `lib` folder
    - **Linker > Input > Additional Dependencies:**
      - Debug: `sfml-graphics-d.lib; sfml-window-d.lib; sfml-system-d.lib`
      - Release: `sfml-graphics.lib; sfml-window.lib; sfml-system.lib`
-4. Copy the matching SFML DLLs from the SFML `bin` folder next to the built `.exe`, using the `-d` versions for Debug.
-5. Build and run.
+5. Copy the matching SFML DLLs from the SFML `bin` folder next to the built `.exe`, using the `-d` versions for Debug.
+6. Build and run.
 
 If the game prints "Could not load a font", put a `.ttf` file next to the program and change `fontPaths[0]` in `main.cpp` to its name.
 
