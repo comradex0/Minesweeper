@@ -1,13 +1,14 @@
-// Minesweeper (SFML 3) with title screen and how-to-play screen
-// Game controls: left click = reveal, right click = flag, 1/2/3 = difficulty, R = restart,
-//                M or Esc = back to the main menu.
+// Minesweeper (SFML 3.0.0 - Visual Studio 2022)
+// Warm Paper & Blueprint theme across all 3 difficulty levels (Beginner, Intermediate, Expert)
+// Controls: left click = reveal, right click = flag, 1/2/3 or HUD tabs = difficulty,
+//           R or Smiley = restart, M or Esc = back to the main menu.
 
 #include <SFML/Graphics.hpp>
 #include <optional>            // pollEvent() returns std::optional in SFML 3
 #include <string>
 #include <cstdlib>             // rand, srand
 #include <ctime>               // time, used to seed rand
-#include <cmath>               // cos, sin (used to draw the star)
+#include <cmath>               // cos, sin
 #include <iostream>
 
 // Constants
@@ -16,16 +17,11 @@
 const int Max_Rows = 16;
 const int Max_Cols = 30;
 
-// Layout in pixels
-const int Cell = 50;                            // square size 
-const unsigned int CellFont = Cell * 2 / 3;     // number/flag text size, scales with Cell
-const int Margin = 20;   // padding left and right of the grid
-const int TopBar = 60;   // header: mines left, timer, status message
-const int Bottom = 30;   // footer: help text
-
-// The window fits the largest board, so every difficulty uses the same size
-const unsigned int Window_W = Max_Cols * Cell + 2 * Margin;
-const unsigned int Window_H = TopBar + Max_Rows * Cell + Bottom;
+// Window & layout in pixels (fits all 3 levels comfortably on standard displays)
+const int TopBar = 135;        // header: ribbon title, level tabs, counters, smiley
+const int Bottom = 42;         // footer: help bar
+const unsigned int Window_W = 1400;
+const unsigned int Window_H = 880;
 
 // Game states
 const int playing = 0;
@@ -69,18 +65,58 @@ sf::Clock timerClock;
 bool timerRunning = false;   // true from the first click until the game ends
 int  secondsElapsed = 0;
 
-// Number colours, indexed by neighbour count
+// Number colours, indexed by neighbour count (tuned for crisp legibility on cream paper)
 const sf::Color numberColors[9] = {
     sf::Color::Black,          // 0 unused
-    sf::Color(0, 0, 255),      // 1 blue
-    sf::Color(0, 128, 0),      // 2 green
-    sf::Color(255, 0, 0),      // 3 red
-    sf::Color(0, 0, 128),      // 4 dark blue
-    sf::Color(128, 0, 0),      // 5 dark red
-    sf::Color(0, 128, 128),    // 6 teal
-    sf::Color::Black,          // 7 black
-    sf::Color(100, 100, 100)   // 8 grey
+    sf::Color(28, 86, 168),    // 1 blueprint blue
+    sf::Color(34, 128, 58),    // 2 forest green
+    sf::Color(196, 42, 42),    // 3 crimson red
+    sf::Color(24, 44, 124),    // 4 navy blue
+    sf::Color(138, 36, 32),    // 5 maroon
+    sf::Color(18, 124, 124),   // 6 teal
+    sf::Color(45, 40, 36),     // 7 charcoal
+    sf::Color(105, 100, 92)    // 8 warm grey
 };
+
+// Warm Paper & Blueprint palette
+const sf::Color PaperBg(246, 241, 229);
+const sf::Color GridMinor(212, 224, 235);
+const sf::Color GridMajor(188, 206, 222);
+const sf::Color BlueprintInk(112, 142, 168);
+const sf::Color TanFrame(226, 211, 182);
+const sf::Color TanBorder(142, 118, 84);
+const sf::Color DarkInk(52, 44, 36);
+const sf::Color TileHidden(245, 241, 231);
+const sf::Color TileHover(253, 247, 224);
+const sf::Color TileOpen(231, 223, 206);
+const sf::Color GoldFill(255, 200, 40);
+const sf::Color GoldOutline(80, 40, 10);
+
+// ============================================================
+// Dynamic board sizing & positioning for all 3 levels
+// ============================================================
+
+int getCellSize()
+{
+    if (rows <= 9 && cols <= 9)
+    {
+        return 58;   // Beginner (9x9 -> 522x522)
+    }
+    return 42;       // Intermediate (16x16 -> 672x672) and Expert (16x30 -> 1260x672)
+}
+
+float getBoardX()
+{
+    float boardW = (float)(cols * getCellSize());
+    return ((float)Window_W - boardW) / 2.f;
+}
+
+float getBoardY()
+{
+    float boardH = (float)(rows * getCellSize());
+    float playAreaH = (float)(Window_H - TopBar - Bottom);
+    return (float)TopBar + (playAreaH - boardH) / 2.f;
+}
 
 // Game logic
 
@@ -89,7 +125,6 @@ bool isInsideBoard(int row, int col)
 {
     return row >= 0 && row < rows && col >= 0 && col < cols;
 }
-
 
 // Resets the board and progress for a new game of the given size.
 void startNewGame(int newRows, int newCols, int newMines)
@@ -119,7 +154,6 @@ void startNewGame(int newRows, int newCols, int newMines)
     timerRunning = false;
     secondsElapsed = 0;
 }
-
 
 // Places mines at random, keeping the first-clicked square and its neighbours clear.
 // Neighbour counts are updated as each mine is placed.
@@ -157,7 +191,6 @@ void placeMines(int safeRow, int safeCol)
         }
     }
 }
-
 
 // Opens clicked square. If it has no adjacent mines, keeps opening the squares
 // around it until no more can be opened.
@@ -245,30 +278,23 @@ void checkWin()
 // Handles a left click on (row, col).
 void handleLeftClick(int row, int col)
 {
-    // Ignore clicks once the game has ended
     if (gameState != playing)
     {
         return;
     }
-
-    // Ignore open or flagged squares
     if (isRevealed[row][col] || isFlagged[row][col])
     {
         return;
     }
 
-    // Place the mines on the first click so it is always safe, then start the timer
     if (firstClick)
     {
         placeMines(row, col);
-
         firstClick = false;
-
         timerRunning = true;
         timerClock.restart();
     }
 
-    // Clicked a mine: game lost
     if (isMine[row][col])
     {
         gameState = lost;
@@ -278,42 +304,26 @@ void handleLeftClick(int row, int col)
         return;
     }
 
-    // Safe square: open it (and the empty area around it)
     revealSquare(row, col);
-
     checkWin();
 }
 
 // Handles a right click on (row, col): toggles a flag on a hidden square.
 void handleRightClick(int row, int col)
 {
-    if (gameState != playing)
+    if (gameState != playing || isRevealed[row][col])
     {
         return;
     }
 
-    // Open squares cannot be flagged
-    if (isRevealed[row][col])
-    {
-        return;
-    }
-    // Reverse placing
     isFlagged[row][col] = !isFlagged[row][col];
-
-    // Keep the flag count in sync
-    if (isFlagged[row][col])
-    {
-        flagsPlaced++;
-    }
-    else
-    {
-        flagsPlaced--;
-    }
+    flagsPlaced += isFlagged[row][col] ? 1 : -1;
 }
 
-//Drawing
+// ============================================================
+// Shared drawing helpers
+// ============================================================
 
-// Draws text at (x, y): centred on that point if centered is true, otherwise top-left aligned.
 void drawText(sf::RenderWindow& window, const sf::Font& font,
     const std::string& message, unsigned int size,
     sf::Color color, float x, float y, bool centered)
@@ -323,7 +333,6 @@ void drawText(sf::RenderWindow& window, const sf::Font& font,
 
     if (centered)
     {
-        // Move the origin to the middle of the text
         sf::FloatRect bounds = text.getLocalBounds();
         text.setOrigin({ bounds.position.x + bounds.size.x / 2.f,
                         bounds.position.y + bounds.size.y / 2.f });
@@ -333,102 +342,6 @@ void drawText(sf::RenderWindow& window, const sf::Font& font,
     window.draw(text);
 }
 
-// Draws the mines-left counter, the timer and the win/lose message.
-void drawTopBar(sf::RenderWindow& window, const sf::Font& font)
-{
-    // Negative if more flags than mines are placed
-    int minesLeft = totalMines - flagsPlaced;
-
-    drawText(window, font, "Mines: " + std::to_string(minesLeft), 24,
-        sf::Color::White, (float)Margin, 15.f, false);
-
-    drawText(window, font, "Time: " + std::to_string(secondsElapsed), 24,
-        sf::Color::White, (float)(Window_W - Margin - 110), 15.f, false);
-
-    // Status message
-    if (gameState == won)
-    {
-        drawText(window, font, "YOU WIN!  Press R to play again", 24,
-            sf::Color(80, 255, 80), Window_W / 2.f, 28.f, true);
-    }
-    else if (gameState == lost)
-    {
-        drawText(window, font, "BOOM! You lost.  Press R to retry", 24,
-            sf::Color(255, 90, 90), Window_W / 2.f, 28.f, true);
-    }
-}
-
-// Draws every square of the grid according to its state.
-void drawBoard(sf::RenderWindow& window, const sf::Font& font)
-{
-    // Shapes reused for every square. The 2px reduction leaves gaps that form the grid lines.
-    sf::RectangleShape square(sf::Vector2f(Cell - 2.f, Cell - 2.f));
-    sf::CircleShape mineShape(Cell / 4.f);
-    mineShape.setFillColor(sf::Color::Black);
-
-    for (int r = 0; r < rows; r++)
-    {
-        for (int c = 0; c < cols; c++)
-        {
-            // Top-left pixel of this square
-            float x = (float)(Margin + c * Cell);
-            float y = (float)(TopBar + r * Cell);
-
-            // After a loss, unflagged mines are shown
-            bool showMine = (gameState == lost && isMine[r][c] && !isFlagged[r][c]);
-
-            // Background colour
-            if (r == explodedRow && c == explodedCol)
-            {
-                square.setFillColor(sf::Color(255, 60, 60));     // clicked mine: red
-            }
-            else if (isRevealed[r][c] || showMine)
-            {
-                square.setFillColor(sf::Color(220, 220, 220));   // open: light grey
-            }
-            else
-            {
-                square.setFillColor(sf::Color(150, 150, 150));   // hidden: dark grey
-            }
-
-            square.setPosition({ x, y });
-            window.draw(square);
-
-            // Centre of the square, for the contents
-            float centreX = x + (Cell - 2.f) / 2.f;
-            float centreY = y + (Cell - 2.f) / 2.f;
-
-            // Contents: mine, flag or number (open squares with 0 stay blank)
-            if (showMine || (r == explodedRow && c == explodedCol))
-            {
-                mineShape.setPosition({ centreX - Cell / 4.f, centreY - Cell / 4.f });
-                window.draw(mineShape);
-            }
-            else if (isFlagged[r][c])
-            {
-                drawText(window, font, "F", CellFont, sf::Color(220, 0, 0),
-                    centreX, centreY - 2.f, true);
-            }
-            else if (isRevealed[r][c] && neighbourCount[r][c] > 0)
-            {
-                drawText(window, font, std::to_string(neighbourCount[r][c]), CellFont,
-                    numberColors[neighbourCount[r][c]],
-                    centreX, centreY - 2.f, true);
-            }
-        }
-    }
-}
-
-
-// ============================================================
-// Title screen and How to Play screen
-// ============================================================
-
-// Colours used by the titles and buttons
-const sf::Color GoldFill(255, 200, 40);
-const sf::Color GoldOutline(80, 40, 10);
-
-// Text with an optional outline and bold style (used for titles, buttons, labels).
 void drawStyledText(sf::RenderWindow& window, const sf::Font& font,
     const std::string& message, unsigned int size,
     sf::Color fill, sf::Color outline, float thickness,
@@ -452,52 +365,6 @@ void drawStyledText(sf::RenderWindow& window, const sf::Font& font,
 
     text.setPosition({ x, y });
     window.draw(text);
-}
-
-// Big gold title with a dark drop shadow.
-void drawTitle(sf::RenderWindow& window, const sf::Font& font,
-    const std::string& message, unsigned int size, float x, float y)
-{
-    sf::Color shadow(60, 30, 10);
-    drawStyledText(window, font, message, size, shadow, shadow, 4.f, x + 4.f, y + 6.f, true, true);
-    drawStyledText(window, font, message, size, GoldFill, GoldOutline, 4.f, x, y, true, true);
-}
-
-// Light grey tiled background, like the reference.
-void drawBackground(sf::RenderWindow& window)
-{
-    window.clear(sf::Color(232, 236, 241));
-
-    const float step = 75.f;
-    sf::RectangleShape line;
-    line.setFillColor(sf::Color(208, 214, 222));
-
-    // Vertical lines
-    line.setSize({ 2.f, (float)Window_H });
-    for (float x = 0.f; x < (float)Window_W; x += step)
-    {
-        line.setPosition({ x, 0.f });
-        window.draw(line);
-    }
-
-    // Horizontal lines
-    line.setSize({ (float)Window_W, 2.f });
-    for (float y = 0.f; y < (float)Window_H; y += step)
-    {
-        line.setPosition({ 0.f, y });
-        window.draw(line);
-    }
-}
-
-// Rounded-looking light panel with a grey border.
-void drawPanel(sf::RenderWindow& window, sf::FloatRect area)
-{
-    sf::RectangleShape box(area.size);
-    box.setPosition(area.position);
-    box.setFillColor(sf::Color(238, 240, 243));
-    box.setOutlineColor(sf::Color(185, 189, 196));
-    box.setOutlineThickness(6.f);
-    window.draw(box);
 }
 
 // A mine: circle with four spikes and a small white highlight, centred on (cx, cy).
@@ -526,29 +393,647 @@ void drawMine(sf::RenderWindow& window, float cx, float cy, float r, sf::Color c
     window.draw(shine);
 }
 
-// A red flag on a black pole, roughly s pixels tall, centred on (cx, cy).
+// A red flag on a dark pole, roughly s pixels tall, centred on (cx, cy).
 void drawFlag(sf::RenderWindow& window, float cx, float cy, float s)
 {
     sf::RectangleShape pole({ s * 0.1f, s * 0.9f });
-    pole.setFillColor(sf::Color::Black);
+    pole.setFillColor(DarkInk);
     pole.setPosition({ cx - s * 0.05f, cy - s * 0.5f });
     window.draw(pole);
 
     sf::ConvexShape cloth;
     cloth.setPointCount(3);
     cloth.setPoint(0, { cx - s * 0.05f, cy - s * 0.5f });
-    cloth.setPoint(1, { cx + s * 0.4f,  cy - s * 0.3f });
+    cloth.setPoint(1, { cx + s * 0.42f, cy - s * 0.3f });
     cloth.setPoint(2, { cx - s * 0.05f, cy - s * 0.1f });
-    cloth.setFillColor(sf::Color(220, 30, 30));
+    cloth.setFillColor(sf::Color(205, 38, 38));
+    cloth.setOutlineColor(sf::Color(120, 20, 20));
+    cloth.setOutlineThickness(1.f);
     window.draw(cloth);
 
     sf::RectangleShape base({ s * 0.7f, s * 0.12f });
-    base.setFillColor(sf::Color::Black);
+    base.setFillColor(DarkInk);
     base.setPosition({ cx - s * 0.35f, cy + s * 0.34f });
     window.draw(base);
 }
 
-// Red seven-segment style counter showing "000".
+// ============================================================
+// Option 3: Warm Paper & Blueprint In-Game Graphics
+// ============================================================
+
+// Formats an integer as 3-digit string (clamped to -99..999)
+std::string formatCounter(int value)
+{
+    if (value < -99) value = -99;
+    if (value > 999) value = 999;
+
+    bool neg = value < 0;
+    int absVal = neg ? -value : value;
+    std::string s = std::to_string(absVal);
+    while (s.length() < (neg ? 2u : 3u))
+    {
+        s = "0" + s;
+    }
+    return neg ? ("-" + s) : s;
+}
+
+// Difficulty tab rectangles in top-left HUD
+sf::FloatRect levelTabRect(int index)
+{
+    float x = 32.f + index * 116.f;
+    return sf::FloatRect({ x, 38.f }, { 112.f, 36.f });
+}
+
+// Center smiley button rectangle
+sf::FloatRect smileyButtonRect()
+{
+    return sf::FloatRect({ Window_W / 2.f - 32.f, 54.f }, { 64.f, 64.f });
+}
+
+// Draws a blueprint-style circular corner emblem with crosshairs
+void drawBlueprintMedallion(sf::RenderWindow& window, float cx, float cy, float r)
+{
+    sf::CircleShape outer(r);
+    outer.setOrigin({ r, r });
+    outer.setPosition({ cx, cy });
+    outer.setFillColor(sf::Color(238, 241, 242, 170));
+    outer.setOutlineColor(BlueprintInk);
+    outer.setOutlineThickness(2.f);
+    window.draw(outer);
+
+    sf::CircleShape inner(r * 0.78f);
+    inner.setOrigin({ r * 0.78f, r * 0.78f });
+    inner.setPosition({ cx, cy });
+    inner.setFillColor(sf::Color::Transparent);
+    inner.setOutlineColor(sf::Color(150, 174, 196));
+    inner.setOutlineThickness(1.5f);
+    window.draw(inner);
+
+    // Crosshairs extending slightly beyond the ring
+    sf::RectangleShape hLine({ r * 2.5f, 1.5f });
+    hLine.setOrigin({ r * 1.25f, 0.75f });
+    hLine.setPosition({ cx, cy });
+    hLine.setFillColor(sf::Color(150, 174, 196));
+    window.draw(hLine);
+
+    sf::RectangleShape vLine({ 1.5f, r * 2.5f });
+    vLine.setOrigin({ 0.75f, r * 1.25f });
+    vLine.setPosition({ cx, cy });
+    vLine.setFillColor(sf::Color(150, 174, 196));
+    window.draw(vLine);
+}
+
+// Draws a faint compass star inside the top-left medallion
+void drawCompassRose(sf::RenderWindow& window, float cx, float cy, float r)
+{
+    sf::ConvexShape star;
+    star.setPointCount(8);
+    for (int i = 0; i < 8; i++)
+    {
+        float angle = (-90.f + i * 45.f) * 3.14159265f / 180.f;
+        float rad = (i % 2 == 0) ? r : r * 0.3f;
+        star.setPoint(i, { cx + rad * std::cos(angle), cy + rad * std::sin(angle) });
+    }
+    star.setFillColor(sf::Color(165, 188, 208));
+    star.setOutlineColor(BlueprintInk);
+    star.setOutlineThickness(1.5f);
+    window.draw(star);
+}
+
+// Warm ivory parchment background with blueprint grid lines, border, and corner schematics
+void drawBlueprintBackground(sf::RenderWindow& window)
+{
+    window.clear(PaperBg);
+
+    // Minor drafting grid (35px)
+    const float minorStep = 35.f;
+    sf::RectangleShape line;
+    line.setFillColor(GridMinor);
+
+    line.setSize({ 1.f, (float)Window_H });
+    for (float x = 0.f; x < (float)Window_W; x += minorStep)
+    {
+        line.setPosition({ x, 0.f });
+        window.draw(line);
+    }
+    line.setSize({ (float)Window_W, 1.f });
+    for (float y = 0.f; y < (float)Window_H; y += minorStep)
+    {
+        line.setPosition({ 0.f, y });
+        window.draw(line);
+    }
+
+    // Major drafting grid (140px)
+    const float majorStep = 140.f;
+    line.setFillColor(GridMajor);
+    line.setSize({ 2.f, (float)Window_H });
+    for (float x = 0.f; x < (float)Window_W; x += majorStep)
+    {
+        line.setPosition({ x, 0.f });
+        window.draw(line);
+    }
+    line.setSize({ (float)Window_W, 2.f });
+    for (float y = 0.f; y < (float)Window_H; y += majorStep)
+    {
+        line.setPosition({ 0.f, y });
+        window.draw(line);
+    }
+
+    // Outer double-line blueprint frame
+    sf::RectangleShape outerFrame({ (float)Window_W - 24.f, (float)Window_H - 24.f });
+    outerFrame.setPosition({ 12.f, 12.f });
+    outerFrame.setFillColor(sf::Color::Transparent);
+    outerFrame.setOutlineColor(BlueprintInk);
+    outerFrame.setOutlineThickness(2.f);
+    window.draw(outerFrame);
+
+    sf::RectangleShape innerFrame({ (float)Window_W - 36.f, (float)Window_H - 36.f });
+    innerFrame.setPosition({ 18.f, 18.f });
+    innerFrame.setFillColor(sf::Color::Transparent);
+    innerFrame.setOutlineColor(GridMajor);
+    innerFrame.setOutlineThickness(1.5f);
+    window.draw(innerFrame);
+
+    // Corner blueprint medallions (tucked cleanly into the corners for all 3 board sizes)
+    drawBlueprintMedallion(window, 68.f, 130.f, 34.f);
+    drawCompassRose(window, 68.f, 130.f, 24.f);
+
+    drawBlueprintMedallion(window, (float)Window_W - 68.f, 92.f, 34.f);
+    drawFlag(window, (float)Window_W - 68.f, 92.f, 32.f);
+
+    drawBlueprintMedallion(window, 68.f, (float)Window_H - 76.f, 34.f);
+    drawMine(window, 68.f, (float)Window_H - 76.f, 15.f, BlueprintInk);
+
+    drawBlueprintMedallion(window, (float)Window_W - 68.f, (float)Window_H - 76.f, 34.f);
+    drawFlag(window, (float)Window_W - 68.f, (float)Window_H - 76.f, 32.f);
+}
+
+// Draws a parchment digital counter card (used for MINES and TIME)
+void drawPaperCounter(sf::RenderWindow& window, const sf::Font& font,
+    float x, float y, const std::string& label, const std::string& value, bool isMineIcon)
+{
+    float w = 152.f;
+    float h = 58.f;
+
+    // Card shadow
+    sf::RectangleShape shadow({ w, h });
+    shadow.setPosition({ x + 3.f, y + 3.f });
+    shadow.setFillColor(sf::Color(175, 162, 140, 120));
+    window.draw(shadow);
+
+    // Card body
+    sf::RectangleShape card({ w, h });
+    card.setPosition({ x, y });
+    card.setFillColor(sf::Color(242, 232, 208));
+    card.setOutlineColor(TanBorder);
+    card.setOutlineThickness(2.5f);
+    window.draw(card);
+
+    // Label pill at top edge
+    sf::RectangleShape pill({ 66.f, 18.f });
+    pill.setOrigin({ 33.f, 9.f });
+    pill.setPosition({ x + w / 2.f, y });
+    pill.setFillColor(TanFrame);
+    pill.setOutlineColor(TanBorder);
+    pill.setOutlineThickness(1.5f);
+    window.draw(pill);
+    drawStyledText(window, font, label, 11, DarkInk, DarkInk, 0.f,
+        x + w / 2.f, y - 1.f, true, true);
+
+    // Icon on the left or right
+    float iconX = isMineIcon ? (x + 24.f) : (x + w - 24.f);
+    float iconY = y + h / 2.f + 2.f;
+    if (isMineIcon)
+    {
+        drawFlag(window, iconX, iconY, 26.f);
+    }
+    else
+    {
+        // Stopwatch icon
+        sf::CircleShape watch(12.f);
+        watch.setOrigin({ 12.f, 12.f });
+        watch.setPosition({ iconX, iconY });
+        watch.setFillColor(sf::Color(250, 246, 236));
+        watch.setOutlineColor(TanBorder);
+        watch.setOutlineThickness(2.f);
+        window.draw(watch);
+
+        sf::RectangleShape hand1({ 2.f, 7.f });
+        hand1.setFillColor(DarkInk);
+        hand1.setPosition({ iconX - 1.f, iconY - 7.f });
+        window.draw(hand1);
+
+        sf::RectangleShape hand2({ 6.f, 2.f });
+        hand2.setFillColor(sf::Color(196, 42, 42));
+        hand2.setPosition({ iconX, iconY - 1.f });
+        window.draw(hand2);
+    }
+
+    // Dark digital display box
+    float boxW = 86.f;
+    float boxH = 34.f;
+    float boxX = isMineIcon ? (x + 48.f) : (x + 16.f);
+    float boxY = y + 15.f;
+
+    sf::RectangleShape screen({ boxW, boxH });
+    screen.setPosition({ boxX, boxY });
+    screen.setFillColor(sf::Color(58, 48, 38));
+    screen.setOutlineColor(TanBorder);
+    screen.setOutlineThickness(2.f);
+    window.draw(screen);
+
+    drawStyledText(window, font, value, 24,
+        sf::Color(248, 232, 188), sf::Color(248, 232, 188), 0.f,
+        boxX + boxW / 2.f, boxY + boxH / 2.f - 2.f, true, true);
+}
+
+// Draws the blueprint smiley button in the top-center HUD
+void drawBlueprintSmiley(sf::RenderWindow& window, bool hovered)
+{
+    sf::FloatRect area = smileyButtonRect();
+    float cx = area.position.x + area.size.x / 2.f;
+    float cy = area.position.y + area.size.y / 2.f;
+    float r = area.size.x / 2.f;
+
+    sf::CircleShape outer(r);
+    outer.setOrigin({ r, r });
+    outer.setPosition({ cx, cy });
+    outer.setFillColor(hovered ? sf::Color(252, 246, 224) : sf::Color(238, 243, 246));
+    outer.setOutlineColor(BlueprintInk);
+    outer.setOutlineThickness(3.f);
+    window.draw(outer);
+
+    sf::CircleShape ring(r * 0.82f);
+    ring.setOrigin({ r * 0.82f, r * 0.82f });
+    ring.setPosition({ cx, cy });
+    ring.setFillColor(sf::Color::Transparent);
+    ring.setOutlineColor(GridMajor);
+    ring.setOutlineThickness(1.5f);
+    window.draw(ring);
+
+    if (gameState == won)
+    {
+        // Sunglasses
+        sf::RectangleShape lens({ 13.f, 8.f });
+        lens.setFillColor(BlueprintInk);
+        lens.setOrigin({ 6.5f, 4.f });
+        lens.setPosition({ cx - 9.f, cy - 6.f });
+        window.draw(lens);
+        lens.setPosition({ cx + 9.f, cy - 6.f });
+        window.draw(lens);
+
+        sf::RectangleShape bridge({ 8.f, 2.5f });
+        bridge.setFillColor(BlueprintInk);
+        bridge.setOrigin({ 4.f, 1.25f });
+        bridge.setPosition({ cx, cy - 7.f });
+        window.draw(bridge);
+    }
+    else if (gameState == lost)
+    {
+        // X-eyes
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float ex = cx + side * 9.f;
+            float ey = cy - 6.f;
+            sf::RectangleShape bar({ 10.f, 2.5f });
+            bar.setFillColor(sf::Color(196, 42, 42));
+            bar.setOrigin({ 5.f, 1.25f });
+            bar.setPosition({ ex, ey });
+            bar.setRotation(sf::degrees(45.f));
+            window.draw(bar);
+            bar.setRotation(sf::degrees(-45.f));
+            window.draw(bar);
+        }
+    }
+    else
+    {
+        // Classic blueprint eyes
+        sf::CircleShape eye(3.5f);
+        eye.setFillColor(BlueprintInk);
+        eye.setOrigin({ 3.5f, 3.5f });
+        eye.setPosition({ cx - 9.f, cy - 6.f });
+        window.draw(eye);
+        eye.setPosition({ cx + 9.f, cy - 6.f });
+        window.draw(eye);
+    }
+
+    // Smile or frown
+    sf::CircleShape mouthArc(12.f, 16);
+    mouthArc.setOrigin({ 12.f, 12.f });
+    mouthArc.setFillColor(sf::Color::Transparent);
+    mouthArc.setOutlineColor(gameState == lost ? sf::Color(196, 42, 42) : BlueprintInk);
+    mouthArc.setOutlineThickness(2.5f);
+
+    if (gameState == lost)
+    {
+        // Small shocked O mouth
+        sf::CircleShape oMouth(5.f);
+        oMouth.setOrigin({ 5.f, 5.f });
+        oMouth.setPosition({ cx, cy + 10.f });
+        oMouth.setFillColor(sf::Color::Transparent);
+        oMouth.setOutlineColor(sf::Color(196, 42, 42));
+        oMouth.setOutlineThickness(2.5f);
+        window.draw(oMouth);
+    }
+    else
+    {
+        // Clean curved smile using small segments
+        for (int i = 0; i <= 8; i++)
+        {
+            float a = (25.f + i * (130.f / 8.f)) * 3.14159265f / 180.f;
+            sf::CircleShape dot(1.6f);
+            dot.setOrigin({ 1.6f, 1.6f });
+            dot.setFillColor(BlueprintInk);
+            dot.setPosition({ cx + 11.f * std::cos(a), cy + 3.f + 10.f * std::sin(a) });
+            window.draw(dot);
+        }
+    }
+}
+
+// Draws the Option 3 top HUD: Ribbon banner, difficulty tabs, counters, smiley, status
+void drawTopBar(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f mouse)
+{
+    // 1. Top-center Title Ribbon Banner
+    float ribW = 290.f;
+    float ribH = 38.f;
+    float ribX = Window_W / 2.f - ribW / 2.f;
+    float ribY = 12.f;
+
+    // Ribbon tails
+    sf::RectangleShape tailL({ 24.f, 28.f });
+    tailL.setPosition({ ribX - 16.f, ribY + 8.f });
+    tailL.setFillColor(TanFrame);
+    tailL.setOutlineColor(TanBorder);
+    tailL.setOutlineThickness(2.f);
+    window.draw(tailL);
+
+    sf::RectangleShape tailR({ 24.f, 28.f });
+    tailR.setPosition({ ribX + ribW - 8.f, ribY + 8.f });
+    tailR.setFillColor(TanFrame);
+    tailR.setOutlineColor(TanBorder);
+    tailR.setOutlineThickness(2.f);
+    window.draw(tailR);
+
+    sf::RectangleShape ribbon({ ribW, ribH });
+    ribbon.setPosition({ ribX, ribY });
+    ribbon.setFillColor(sf::Color(246, 238, 218));
+    ribbon.setOutlineColor(TanBorder);
+    ribbon.setOutlineThickness(2.5f);
+    window.draw(ribbon);
+
+    drawStyledText(window, font, "MINESWEEPER", 24,
+        DarkInk, DarkInk, 0.3f, Window_W / 2.f, ribY + ribH / 2.f - 2.f, true, true);
+
+    // 2. Top-left Difficulty Selector Tabs
+    const char* levelNames[3] = { "BEGINNER", "INTERMEDIATE", "EXPERT" };
+    int activeLevel = (rows == 9) ? 0 : (cols == 16 ? 1 : 2);
+
+    for (int i = 0; i < 3; i++)
+    {
+        sf::FloatRect r = levelTabRect(i);
+        bool isActive = (i == activeLevel);
+        bool isHovered = r.contains(mouse);
+
+        sf::RectangleShape tab(r.size);
+        tab.setPosition(r.position);
+        if (isActive)
+        {
+            tab.setFillColor(sf::Color(228, 204, 156));
+        }
+        else if (isHovered)
+        {
+            tab.setFillColor(sf::Color(250, 244, 228));
+        }
+        else
+        {
+            tab.setFillColor(sf::Color(242, 234, 216));
+        }
+        tab.setOutlineColor(isActive ? sf::Color(112, 86, 54) : TanBorder);
+        tab.setOutlineThickness(isActive ? 2.5f : 1.5f);
+        window.draw(tab);
+
+        drawStyledText(window, font, levelNames[i], 13,
+            DarkInk, DarkInk, 0.f,
+            r.position.x + r.size.x / 2.f, r.position.y + r.size.y / 2.f - 1.f,
+            true, isActive);
+    }
+
+    // 3. Mines & Timer Counters flanking the Smiley Button
+    int minesLeft = totalMines - flagsPlaced;
+    drawPaperCounter(window, font, Window_W / 2.f - 210.f, 58.f,
+        "MINES", formatCounter(minesLeft), true);
+    drawPaperCounter(window, font, Window_W / 2.f + 58.f, 58.f,
+        "TIME", formatCounter(secondsElapsed), false);
+
+    // 4. Center Smiley Button
+    drawBlueprintSmiley(window, smileyButtonRect().contains(mouse));
+
+    // 5. Win / Lose Status Banner on the right side
+    if (gameState == won || gameState == lost)
+    {
+        float bx = Window_W - 320.f;
+        float by = 52.f;
+        float bw = 270.f;
+        float bh = 52.f;
+
+        sf::RectangleShape banner({ bw, bh });
+        banner.setPosition({ bx, by });
+        banner.setFillColor(gameState == won ? sf::Color(225, 244, 224) : sf::Color(252, 226, 222));
+        banner.setOutlineColor(gameState == won ? sf::Color(46, 130, 66) : sf::Color(186, 48, 42));
+        banner.setOutlineThickness(2.5f);
+        window.draw(banner);
+
+        std::string title = (gameState == won) ? "BOARD CLEARED!" : "BOOM! MINE HIT";
+        sf::Color textCol = (gameState == won) ? sf::Color(28, 102, 46) : sf::Color(168, 32, 28);
+        drawStyledText(window, font, title, 18, textCol, textCol, 0.f,
+            bx + bw / 2.f, by + 17.f, true, true);
+        drawText(window, font, "Click Smiley or press R to retry", 13, DarkInk,
+            bx + bw / 2.f, by + 37.f, true);
+    }
+}
+
+// Draws the framed board and every square according to its state
+void drawBoard(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f mouse)
+{
+    int cell = getCellSize();
+    float bx = getBoardX();
+    float by = getBoardY();
+    float bw = (float)(cols * cell);
+    float bh = (float)(rows * cell);
+    float pad = 14.f;
+
+    // Soft drop shadow behind board frame
+    sf::RectangleShape shadow({ bw + pad * 2.f, bh + pad * 2.f });
+    shadow.setPosition({ bx - pad + 6.f, by - pad + 6.f });
+    shadow.setFillColor(sf::Color(175, 162, 140, 120));
+    window.draw(shadow);
+
+    // Warm tan-gold outer frame
+    sf::RectangleShape frame({ bw + pad * 2.f, bh + pad * 2.f });
+    frame.setPosition({ bx - pad, by - pad });
+    frame.setFillColor(TanFrame);
+    frame.setOutlineColor(TanBorder);
+    frame.setOutlineThickness(3.f);
+    window.draw(frame);
+
+    // Corner rivets on the frame
+    float corners[4][2] = {
+        { bx - pad + 7.f, by - pad + 7.f },
+        { bx + bw + pad - 7.f, by - pad + 7.f },
+        { bx - pad + 7.f, by + bh + pad - 7.f },
+        { bx + bw + pad - 7.f, by + bh + pad - 7.f }
+    };
+    for (int i = 0; i < 4; i++)
+    {
+        sf::CircleShape rivet(3.5f);
+        rivet.setOrigin({ 3.5f, 3.5f });
+        rivet.setPosition({ corners[i][0], corners[i][1] });
+        rivet.setFillColor(sf::Color(196, 174, 136));
+        rivet.setOutlineColor(TanBorder);
+        rivet.setOutlineThickness(1.f);
+        window.draw(rivet);
+    }
+
+    // Inner inset border around the grid
+    sf::RectangleShape gridBorder({ bw + 4.f, bh + 4.f });
+    gridBorder.setPosition({ bx - 2.f, by - 2.f });
+    gridBorder.setFillColor(sf::Color(190, 178, 156));
+    gridBorder.setOutlineColor(TanBorder);
+    gridBorder.setOutlineThickness(1.5f);
+    window.draw(gridBorder);
+
+    unsigned int numFontSize = (unsigned int)(cell * 0.56f);
+
+    for (int r = 0; r < rows; r++)
+    {
+        for (int c = 0; c < cols; c++)
+        {
+            float x = bx + (float)(c * cell);
+            float y = by + (float)(r * cell);
+            float tileSize = (float)cell - 2.f;
+
+            sf::FloatRect tileRect({ x + 1.f, y + 1.f }, { tileSize, tileSize });
+            bool hovered = (gameState == playing && !isRevealed[r][c] && tileRect.contains(mouse));
+            bool showMine = (gameState == lost && isMine[r][c] && !isFlagged[r][c]);
+            bool exploded = (r == explodedRow && c == explodedCol);
+
+            sf::RectangleShape square({ tileSize, tileSize });
+            square.setPosition({ x + 1.f, y + 1.f });
+
+            if (exploded)
+            {
+                square.setFillColor(sf::Color(235, 92, 82));
+            }
+            else if (isRevealed[r][c] || showMine)
+            {
+                square.setFillColor(TileOpen);
+            }
+            else
+            {
+                square.setFillColor(hovered ? TileHover : TileHidden);
+            }
+            window.draw(square);
+
+            // 3D bevels on unrevealed tiles; thin inset line on revealed tiles
+            if (!isRevealed[r][c] && !showMine && !exploded)
+            {
+                float bevel = 3.f;
+                sf::RectangleShape topEdge({ tileSize, bevel });
+                topEdge.setFillColor(sf::Color(255, 253, 248));
+                topEdge.setPosition({ x + 1.f, y + 1.f });
+                window.draw(topEdge);
+
+                sf::RectangleShape leftEdge({ bevel, tileSize });
+                leftEdge.setFillColor(sf::Color(255, 253, 248));
+                leftEdge.setPosition({ x + 1.f, y + 1.f });
+                window.draw(leftEdge);
+
+                sf::RectangleShape bottomEdge({ tileSize, bevel });
+                bottomEdge.setFillColor(sf::Color(186, 176, 156));
+                bottomEdge.setPosition({ x + 1.f, y + 1.f + tileSize - bevel });
+                window.draw(bottomEdge);
+
+                sf::RectangleShape rightEdge({ bevel, tileSize });
+                rightEdge.setFillColor(sf::Color(186, 176, 156));
+                rightEdge.setPosition({ x + 1.f + tileSize - bevel, y + 1.f });
+                window.draw(rightEdge);
+            }
+            else
+            {
+                square.setFillColor(sf::Color::Transparent);
+                square.setOutlineColor(sf::Color(202, 192, 172));
+                square.setOutlineThickness(1.f);
+                window.draw(square);
+            }
+
+            float centreX = x + cell / 2.f;
+            float centreY = y + cell / 2.f;
+
+            if (showMine || exploded)
+            {
+                drawMine(window, centreX, centreY, cell * 0.22f, DarkInk);
+            }
+            else if (isFlagged[r][c])
+            {
+                drawFlag(window, centreX, centreY, cell * 0.62f);
+            }
+            else if (isRevealed[r][c] && neighbourCount[r][c] > 0)
+            {
+                drawStyledText(window, font, std::to_string(neighbourCount[r][c]), numFontSize,
+                    numberColors[neighbourCount[r][c]], numberColors[neighbourCount[r][c]],
+                    0.f, centreX, centreY - 2.f, true, true);
+            }
+        }
+    }
+}
+
+// ============================================================
+// Title screen and How to Play screen
+// ============================================================
+
+// Big gold title with a dark drop shadow.
+void drawTitle(sf::RenderWindow& window, const sf::Font& font,
+    const std::string& message, unsigned int size, float x, float y)
+{
+    sf::Color shadow(60, 30, 10);
+    drawStyledText(window, font, message, size, shadow, shadow, 4.f, x + 4.f, y + 6.f, true, true);
+    drawStyledText(window, font, message, size, GoldFill, GoldOutline, 4.f, x, y, true, true);
+}
+
+// Light grey tiled background for menu/how-to fallback
+void drawBackground(sf::RenderWindow& window)
+{
+    window.clear(sf::Color(232, 236, 241));
+
+    const float step = 75.f;
+    sf::RectangleShape line;
+    line.setFillColor(sf::Color(208, 214, 222));
+
+    line.setSize({ 2.f, (float)Window_H });
+    for (float x = 0.f; x < (float)Window_W; x += step)
+    {
+        line.setPosition({ x, 0.f });
+        window.draw(line);
+    }
+
+    line.setSize({ (float)Window_W, 2.f });
+    for (float y = 0.f; y < (float)Window_H; y += step)
+    {
+        line.setPosition({ 0.f, y });
+        window.draw(line);
+    }
+}
+
+void drawPanel(sf::RenderWindow& window, sf::FloatRect area)
+{
+    sf::RectangleShape box(area.size);
+    box.setPosition(area.position);
+    box.setFillColor(sf::Color(238, 240, 243));
+    box.setOutlineColor(sf::Color(185, 189, 196));
+    box.setOutlineThickness(6.f);
+    window.draw(box);
+}
+
 void drawLED(sf::RenderWindow& window, const sf::Font& font, float cx, float cy, float w, float h)
 {
     sf::RectangleShape box({ w, h });
@@ -563,7 +1048,6 @@ void drawLED(sf::RenderWindow& window, const sf::Font& font, float cx, float cy,
         sf::Color(230, 25, 25), cx, cy - h * 0.08f, true);
 }
 
-// Smiley with sunglasses on a grey tile.
 void drawSmiley(sf::RenderWindow& window, float cx, float cy, float size)
 {
     sf::RectangleShape tile({ size, size });
@@ -582,7 +1066,6 @@ void drawSmiley(sf::RenderWindow& window, float cx, float cy, float size)
     face.setOutlineThickness(2.f);
     window.draw(face);
 
-    // Sunglasses
     sf::RectangleShape lens({ size * 0.22f, size * 0.14f });
     lens.setFillColor(sf::Color::Black);
     lens.setOrigin({ size * 0.11f, size * 0.07f });
@@ -597,7 +1080,6 @@ void drawSmiley(sf::RenderWindow& window, float cx, float cy, float size)
     bridge.setPosition({ cx, cy - size * 0.12f });
     window.draw(bridge);
 
-    // Mouth
     sf::RectangleShape mouth({ size * 0.3f, size * 0.05f });
     mouth.setFillColor(sf::Color::Black);
     mouth.setOrigin({ size * 0.15f, size * 0.025f });
@@ -605,15 +1087,12 @@ void drawSmiley(sf::RenderWindow& window, float cx, float cy, float size)
     window.draw(mouth);
 }
 
-// Mines, flags, counters and the smiley around the edges of both screens.
-// Positions come from the reference image (1344 x 756) scaled to the real window size.
 void drawDecorations(sf::RenderWindow& window, const sf::Font& font, bool menu)
 {
     float sx = Window_W / 1344.f;
     float sy = Window_H / 756.f;
     sf::Color grey(110, 110, 110);
 
-    // Left side (same on both screens)
     drawMine(window, 170 * sx, 283 * sy, 22 * sx, sf::Color::Black);
     drawMine(window, 163 * sx, 580 * sy, 22 * sx, sf::Color::Black);
     drawMine(window, 180 * sx, 497 * sy, 12 * sx, grey);
@@ -643,8 +1122,6 @@ void drawDecorations(sf::RenderWindow& window, const sf::Font& font, bool menu)
     }
 }
 
-// The 4x4 sample board (1 . . 2 / . F X . / . M ? . / 3 . . 4).
-// '.' blank, 'F' flag, 'M' mine, 'X' clicked mine (red), 'Q' question mark, digits are numbers.
 void drawPreviewBoard(sf::RenderWindow& window, const sf::Font& font, float x, float y, float size)
 {
     sf::RectangleShape frame({ size, size });
@@ -685,7 +1162,6 @@ void drawPreviewBoard(sf::RenderWindow& window, const sf::Font& font, float x, f
             }
             window.draw(tile);
 
-            // Raised edge on hidden-looking tiles
             if (!exploded && !open)
             {
                 sf::RectangleShape light({ cell - 4.f, 3.f });
@@ -725,7 +1201,6 @@ void drawPreviewBoard(sf::RenderWindow& window, const sf::Font& font, float x, f
     }
 }
 
-// Converts a rectangle given in reference-image pixels (1344 x 756) to window pixels.
 sf::FloatRect refRect(float x1, float y1, float x2, float y2)
 {
     float sx = Window_W / 1344.f;
@@ -733,21 +1208,17 @@ sf::FloatRect refRect(float x1, float y1, float x2, float y2)
     return sf::FloatRect({ x1 * sx, y1 * sy }, { (x2 - x1) * sx, (y2 - y1) * sy });
 }
 
-// Button areas, measured on the pictures. They are used for clicking and hovering.
-// index: 0 = Start Game, 1 = How To Play, 2 = Quit
 sf::FloatRect menuButtonRect(int index)
 {
     float tops[3] = { 275.f, 388.f, 500.f };
     return refRect(838.f, tops[index], 1186.f, tops[index] + 92.f);
 }
 
-// Back button on the how-to picture
 sf::FloatRect backButtonRect()
 {
     return refRect(565.f, 648.f, 778.f, 720.f);
 }
 
-// A raised grey button with gold text. arrow: 1 = green arrow pointing right, -1 = left, 0 = none.
 void drawButton(sf::RenderWindow& window, const sf::Font& font, sf::FloatRect area,
     const std::string& label, bool hovered, int arrow)
 {
@@ -758,7 +1229,6 @@ void drawButton(sf::RenderWindow& window, const sf::Font& font, sf::FloatRect ar
     box.setOutlineThickness(3.f);
     window.draw(box);
 
-    // Light top edge and dark bottom edge give the raised look
     sf::RectangleShape edge({ area.size.x, 4.f });
     edge.setFillColor(sf::Color(250, 250, 250));
     edge.setPosition(area.position);
@@ -794,14 +1264,13 @@ void drawButton(sf::RenderWindow& window, const sf::Font& font, sf::FloatRect ar
         tri.setOutlineThickness(2.f);
         window.draw(tri);
 
-        cx += area.size.x * 0.05f;   // nudge the label to make room for the arrow
+        cx += area.size.x * 0.05f;
     }
 
     drawStyledText(window, font, label, (unsigned int)(area.size.y * 0.4f),
         GoldFill, GoldOutline, 2.5f, cx, cy - 2.f, true, true);
 }
 
-// Draws a picture stretched over the whole window.
 void drawPictureBackground(sf::RenderWindow& window, const sf::Texture& texture)
 {
     sf::Sprite sprite(texture);
@@ -810,7 +1279,6 @@ void drawPictureBackground(sf::RenderWindow& window, const sf::Texture& texture)
     window.draw(sprite);
 }
 
-// The buttons are part of the picture, so hovering is shown with a soft glow on top.
 void drawHoverGlow(sf::RenderWindow& window, sf::FloatRect area, sf::Vector2f mouse)
 {
     if (!area.contains(mouse))
@@ -825,7 +1293,6 @@ void drawHoverGlow(sf::RenderWindow& window, sf::FloatRect area, sf::Vector2f mo
     window.draw(glow);
 }
 
-// Title screen (drawn version, used only if the pictures are missing)
 void drawMenuScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f mouse)
 {
     const float W = (float)Window_W;
@@ -836,7 +1303,6 @@ void drawMenuScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f
 
     drawTitle(window, font, "MINESWEEPER", (unsigned int)(H * 0.11f), W / 2.f, H * 0.13f);
 
-    // Subtitle with a thin rule on each side
     drawStyledText(window, font, "SEMESTER PROJECT", (unsigned int)(H * 0.042f),
         GoldFill, GoldOutline, 2.5f, W / 2.f, H * 0.235f, true, true);
     sf::RectangleShape rule({ W * 0.09f, 2.f });
@@ -846,10 +1312,8 @@ void drawMenuScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f
     rule.setPosition({ W * 0.645f, H * 0.235f });
     window.draw(rule);
 
-    // Sample board on the left
     drawPreviewBoard(window, font, W * 0.168f, H * 0.307f, W * 0.3f);
 
-    // Button panel on the right
     drawPanel(window, sf::FloatRect({ W * 0.595f, H * 0.307f }, { W * 0.314f, H * 0.533f }));
 
     drawButton(window, font, menuButtonRect(0), "START GAME", menuButtonRect(0).contains(mouse), 1);
@@ -857,7 +1321,6 @@ void drawMenuScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f
     drawButton(window, font, menuButtonRect(2), "QUIT", menuButtonRect(2).contains(mouse), 0);
 }
 
-// Small icons for the instruction rows (cy is the vertical centre of the row)
 void drawMouseIcon(sf::RenderWindow& window, float cx, float cy, bool leftButton)
 {
     sf::RectangleShape body({ 22.f, 32.f });
@@ -905,7 +1368,6 @@ void drawStar(sf::RenderWindow& window, float cx, float cy, float r)
     window.draw(star);
 }
 
-// How to Play screen
 void drawHowToScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f mouse)
 {
     const float W = (float)Window_W;
@@ -918,7 +1380,6 @@ void drawHowToScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2
     drawStyledText(window, font, "MINESWEEPER INSTRUCTIONS", (unsigned int)(H * 0.042f),
         GoldFill, GoldOutline, 2.5f, W / 2.f, H * 0.235f, true, true);
 
-    // Instruction panel
     sf::FloatRect panel({ W * 0.167f, H * 0.31f }, { W * 0.666f, H * 0.51f });
     drawPanel(window, panel);
 
@@ -929,7 +1390,6 @@ void drawHowToScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2
     drawStyledText(window, font, "Goal: Reveal every safe square without clicking a mine.", 28,
         ink, ink, 0.6f, left, top + H * 0.03f, false, true);
 
-    // One row per instruction: icon on the left, text on the right
     const unsigned int rowText = 25;
     float textX = left + 135.f;
     float rowH = H * 0.056f;
@@ -948,8 +1408,8 @@ void drawHowToScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2
     for (int i = 0; i < 7; i++)
     {
         float y = firstY + i * rowH;
-        float cy = y + rowText * 0.65f;     // vertical centre of this row's text
-        float ix = left + 16.f;             // icon column
+        float cy = y + rowText * 0.65f;
+        float ix = left + 16.f;
 
         drawText(window, font, lines[i], rowText, ink, textX, y, false);
 
@@ -986,7 +1446,6 @@ void drawHowToScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2
         }
     }
 
-    // Sample board on the right side of the panel
     float boardSize = W * 0.15f;
     drawPreviewBoard(window, font,
         panel.position.x + panel.size.x - W * 0.03f - boardSize,
@@ -999,15 +1458,12 @@ void drawHowToScreen(sf::RenderWindow& window, const sf::Font& font, sf::Vector2
 
 int main()
 {
-    // Seed rand so mines differ between runs
     srand((unsigned int)time(0));
 
-    // Titlebar + Close only: a fixed-size window keeps mouse coordinates matching the drawing
     sf::RenderWindow window(sf::VideoMode({ Window_W, Window_H }), "Minesweeper",
         sf::Style::Titlebar | sf::Style::Close);
     window.setFramerateLimit(60);
 
-    // Text needs a font file: try common locations (Windows, macOS, Linux)
     const char* fontPaths[3] = {
         "C:/Windows/Fonts/arial.ttf",
         "/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -1031,7 +1487,6 @@ int main()
         return 1;
     }
 
-    // Background pictures: put title.png and howto.png in the program's working folder
     bool titleOk = titleTexture.loadFromFile("title.png");
     bool howToOk = howToTexture.loadFromFile("howto.png");
     imagesLoaded = titleOk && howToOk;
@@ -1040,14 +1495,11 @@ int main()
         std::cout << "title.png / howto.png not found, using the drawn screens instead." << std::endl;
     }
 
-    // Start on Beginner (the program opens on the title screen)
     startNewGame(9, 9, 10);
     currentScreen = screenMenu;
 
-    // Game loop
     while (window.isOpen())
     {
-        // Event handling
         while (const std::optional event = window.pollEvent())
         {
             if (event->is<sf::Event::Closed>())
@@ -1065,16 +1517,16 @@ int main()
                 {
                     if (mouse->button == sf::Mouse::Button::Left)
                     {
-                        if (menuButtonRect(0).contains(clickPos))        // Start Game
+                        if (menuButtonRect(0).contains(clickPos))
                         {
                             startNewGame(rows, cols, totalMines);
                             currentScreen = screenGame;
                         }
-                        else if (menuButtonRect(1).contains(clickPos))   // How To Play
+                        else if (menuButtonRect(1).contains(clickPos))
                         {
                             currentScreen = screenHowTo;
                         }
-                        else if (menuButtonRect(2).contains(clickPos))   // Quit
+                        else if (menuButtonRect(2).contains(clickPos))
                         {
                             window.close();
                         }
@@ -1090,14 +1542,43 @@ int main()
                 }
                 else   // screenGame
                 {
-                    // Ignore clicks above or left of the grid (negative offsets would round to 0)
-                    if (mouseX >= Margin && mouseY >= TopBar)
+                    if (mouse->button == sf::Mouse::Button::Left)
                     {
-                        // Pixel position to grid cell
-                        int col = (mouseX - Margin) / Cell;
-                        int row = (mouseY - TopBar) / Cell;
+                        // Check difficulty tabs
+                        if (levelTabRect(0).contains(clickPos))
+                        {
+                            startNewGame(9, 9, 10);
+                            continue;
+                        }
+                        if (levelTabRect(1).contains(clickPos))
+                        {
+                            startNewGame(16, 16, 40);
+                            continue;
+                        }
+                        if (levelTabRect(2).contains(clickPos))
+                        {
+                            startNewGame(16, 30, 99);
+                            continue;
+                        }
 
-                        // Ignore clicks outside the active board
+                        // Check smiley restart button
+                        if (smileyButtonRect().contains(clickPos))
+                        {
+                            startNewGame(rows, cols, totalMines);
+                            continue;
+                        }
+                    }
+
+                    // Board cell click using dynamic centered coordinates
+                    float bx = getBoardX();
+                    float by = getBoardY();
+                    int cell = getCellSize();
+
+                    if ((float)mouseX >= bx && (float)mouseY >= by)
+                    {
+                        int col = (int)(((float)mouseX - bx) / (float)cell);
+                        int row = (int)(((float)mouseY - by) / (float)cell);
+
                         if (isInsideBoard(row, col))
                         {
                             if (mouse->button == sf::Mouse::Button::Left)
@@ -1113,7 +1594,6 @@ int main()
                 }
             }
 
-            // Keyboard
             if (const auto* key = event->getIf<sf::Event::KeyPressed>())
             {
                 if (currentScreen == screenMenu)
@@ -1133,23 +1613,23 @@ int main()
                         currentScreen = screenMenu;
                     }
                 }
-                else   // screenGame: difficulty, restart and back to menu
+                else   // screenGame
                 {
                     if (key->code == sf::Keyboard::Key::Num1)
                     {
-                        startNewGame(9, 9, 10);       // Beginner
+                        startNewGame(9, 9, 10);
                     }
                     else if (key->code == sf::Keyboard::Key::Num2)
                     {
-                        startNewGame(16, 16, 40);     // Intermediate
+                        startNewGame(16, 16, 40);
                     }
                     else if (key->code == sf::Keyboard::Key::Num3)
                     {
-                        startNewGame(16, 30, 99);     // Expert
+                        startNewGame(16, 30, 99);
                     }
                     else if (key->code == sf::Keyboard::Key::R)
                     {
-                        startNewGame(rows, cols, totalMines);   // same difficulty
+                        startNewGame(rows, cols, totalMines);
                     }
                     else if (key->code == sf::Keyboard::Key::M ||
                         key->code == sf::Keyboard::Key::Escape)
@@ -1165,11 +1645,9 @@ int main()
             secondsElapsed = (int)timerClock.getElapsedTime().asSeconds();
         }
 
-        // Mouse position for button hover effects
         sf::Vector2i mousePixel = sf::Mouse::getPosition(window);
         sf::Vector2f mousePos((float)mousePixel.x, (float)mousePixel.y);
 
-        // Render the current screen
         if (currentScreen == screenMenu)
         {
             if (imagesLoaded)
@@ -1199,15 +1677,22 @@ int main()
         }
         else
         {
-            window.clear(sf::Color(40, 40, 40));
+            drawBlueprintBackground(window);
+            drawTopBar(window, font, mousePos);
+            drawBoard(window, font, mousePos);
 
-            drawTopBar(window, font);
-            drawBoard(window, font);
+            // Clean footer bar
+            sf::RectangleShape footer({ 740.f, 26.f });
+            footer.setOrigin({ 370.f, 13.f });
+            footer.setPosition({ Window_W / 2.f, (float)(Window_H - 22) });
+            footer.setFillColor(sf::Color(242, 234, 216, 230));
+            footer.setOutlineColor(TanBorder);
+            footer.setOutlineThickness(1.5f);
+            window.draw(footer);
 
             drawText(window, font,
-                "Left click: reveal   Right click: flag   1/2/3: difficulty   R: restart   M/Esc: menu",
-                16, sf::Color(200, 200, 200),
-                Window_W / 2.f, (float)(Window_H - 15), true);
+                "Left click: reveal  |  Right click: flag  |  1/2/3: difficulty  |  R: restart  |  M/Esc: menu",
+                14, DarkInk, Window_W / 2.f, (float)(Window_H - 28), true);
         }
 
         window.display();
