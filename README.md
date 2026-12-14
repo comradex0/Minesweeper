@@ -23,6 +23,7 @@ Semester project for Programming Fundamentals at FAST-NUCES.
 | Right click | Place or remove a flag |
 | `1` / `2` / `3` | New game: Beginner / Intermediate / Expert |
 | `R` | Restart with the same difficulty |
+|`M/Esc`| Back to the main menu |
 
 ## Difficulty levels
 
@@ -42,7 +43,7 @@ Semester project for Programming Fundamentals at FAST-NUCES.
 
 1. Download SFML 3.0 for **Visual C++ 17 (2022), 64-bit** from the [SFML website](https://www.sfml-dev.org/download/) and extract it.
 2. Create an empty C++ project and add `main.cpp`. Set the platform to **x64**.
-3. Download the title.png and howto.png from the repo for better visuals.
+3. Download the title.png and howto.png from the repo for better visuals. Put both next to the program's working directory, in Visual Studio that is the project folder, where the .vcxproj is, not the Debug folder. For release builds, copy them next to the .exe.
 4. In the project properties:
    - **C/C++ > Language > C++ Language Standard:** ISO C++17 or newer
    - **C/C++ > General > Additional Include Directories:** the SFML `include` folder
