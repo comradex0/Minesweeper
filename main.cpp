@@ -28,8 +28,8 @@ const unsigned int Window_W = 1540;
 const unsigned int Window_H = 890;
 
 // Game window layout. The window is resized to fit each difficulty level.
-const int HeaderH = 100;    // space above the board: LED counters, smiley, status line
-const int FooterH = 130;    // space below the board: scenery and help text
+const int HeaderH = 110;    // space above the board: LED counters, smiley, status line
+const int FooterH = 50;    // space below the board: scenery and help text
 const int SideMargin = 90;  // space left and right of the board
 const int MinGameW = 680;   // the Beginner window is never narrower than this
 
