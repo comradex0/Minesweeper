@@ -272,6 +272,23 @@ sf::FloatRect zoomInButtonRect()
     return sf::FloatRect({ Window_W - 112.f, 94.f }, { 44.f, 34.f });
 }
 
+sf::FloatRect endBannerRect()
+{
+    float w = 520.f;
+    float h = 230.f;
+    float playAreaCenterY = (float)TopBar + (float)(Window_H - TopBar - Bottom) / 2.f;
+    return sf::FloatRect({ Window_W / 2.f - w / 2.f, playAreaCenterY - h / 2.f }, { w, h });
+}
+
+sf::FloatRect endBannerButtonRect()
+{
+    sf::FloatRect b = endBannerRect();
+    float bw = 240.f;
+    float bh = 52.f;
+    return sf::FloatRect({ b.position.x + b.size.x / 2.f - bw / 2.f,
+                           b.position.y + b.size.y - bh - 26.f }, { bw, bh });
+}
+
 // Converts a logical coordinate to (row, col). Returns true if it lands inside the board.
 bool getBoardCellAt(sf::Vector2f pos, int& outRow, int& outCol)
 {
@@ -1060,28 +1077,6 @@ void drawTopBar(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f poi
     // 6. Center Smiley Button
     drawBlueprintSmiley(window, smileyButtonRect().contains(pointer));
 
-    // 7. Win / Lose Status Banner on top-right
-    if (gameState == won || gameState == lost)
-    {
-        float bx = Window_W - 310.f;
-        float by = 30.f;
-        float bw = 266.f;
-        float bh = 54.f;
-
-        sf::RectangleShape banner({ bw, bh });
-        banner.setPosition({ bx, by });
-        banner.setFillColor(gameState == won ? sf::Color(225, 244, 224) : sf::Color(252, 226, 222));
-        banner.setOutlineColor(gameState == won ? sf::Color(46, 130, 66) : sf::Color(186, 48, 42));
-        banner.setOutlineThickness(2.5f);
-        window.draw(banner);
-
-        std::string title = (gameState == won) ? "BOARD CLEARED!" : "BOOM! MINE HIT";
-        sf::Color textCol = (gameState == won) ? sf::Color(28, 102, 46) : sf::Color(168, 32, 28);
-        drawStyledText(window, font, title, 18, textCol, textCol, 0.f,
-            bx + bw / 2.f, by + 18.f, true, true);
-        drawText(window, font, "Tap Smiley or press R to retry", 13, DarkInk,
-            bx + bw / 2.f, by + 39.f, true);
-    }
 }
 
 void drawBoard(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f pointer)
@@ -1244,6 +1239,94 @@ void drawBoard(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f poin
             }
         }
     }
+}
+
+// Large centered Win / Lose banner displayed over the middle of the board
+void drawEndBanner(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f pointer)
+{
+    if (gameState != won && gameState != lost)
+    {
+        return;
+    }
+
+    // Soft veil over the play area so the centered banner stands out clearly
+    sf::RectangleShape veil({ (float)Window_W - 28.f, (float)(Window_H - TopBar - Bottom) });
+    veil.setPosition({ 14.f, (float)TopBar });
+    veil.setFillColor(sf::Color(52, 44, 36, 75));
+    window.draw(veil);
+
+    sf::FloatRect card = endBannerRect();
+    bool isWin = (gameState == won);
+
+    sf::Color fillCol = isWin ? sf::Color(225, 244, 224) : sf::Color(252, 226, 222);
+    sf::Color borderCol = isWin ? sf::Color(46, 130, 66) : sf::Color(186, 48, 42);
+    sf::Color titleCol = isWin ? sf::Color(28, 102, 46) : sf::Color(168, 32, 28);
+
+    // Drop shadow
+    sf::RectangleShape shadow(card.size);
+    shadow.setPosition({ card.position.x + 7.f, card.position.y + 8.f });
+    shadow.setFillColor(sf::Color(40, 32, 24, 105));
+    window.draw(shadow);
+
+    // Main banner card
+    sf::RectangleShape box(card.size);
+    box.setPosition(card.position);
+    box.setFillColor(fillCol);
+    box.setOutlineColor(borderCol);
+    box.setOutlineThickness(4.5f);
+    window.draw(box);
+
+    // Subtle inner frame for Warm Paper & Blueprint polish
+    sf::RectangleShape inner({ card.size.x - 16.f, card.size.y - 16.f });
+    inner.setPosition({ card.position.x + 8.f, card.position.y + 8.f });
+    inner.setFillColor(sf::Color::Transparent);
+    inner.setOutlineColor(isWin ? sf::Color(148, 198, 152) : sf::Color(224, 162, 156));
+    inner.setOutlineThickness(1.5f);
+    window.draw(inner);
+
+    float cx = card.position.x + card.size.x / 2.f;
+
+    // Large bold headline
+    std::string heading = isWin ? "YOU WIN!" : "YOU LOST!";
+    drawStyledText(window, font, heading, 58, titleCol, titleCol, 1.f,
+        cx, card.position.y + 62.f, true, true);
+
+    // Subtitle with time / retry hint
+    std::string subtitle = isWin
+        ? ("BOARD CLEARED  -  Time: " + formatCounter(secondsElapsed) + "s")
+        : "MINE HIT  -  Tap Smiley or press R to retry";
+    drawStyledText(window, font, subtitle, 19, DarkInk, DarkInk, 0.f,
+        cx, card.position.y + 118.f, true, true);
+
+    // Centered Play Again / Try Again button
+    sf::FloatRect btnRect = endBannerButtonRect();
+    bool btnHovered = btnRect.contains(pointer);
+
+    sf::RectangleShape btnShadow(btnRect.size);
+    btnShadow.setPosition({ btnRect.position.x + 3.f, btnRect.position.y + 3.f });
+    btnShadow.setFillColor(sf::Color(52, 44, 36, 75));
+    window.draw(btnShadow);
+
+    sf::RectangleShape btn(btnRect.size);
+    btn.setPosition(btnRect.position);
+    if (isWin)
+    {
+        btn.setFillColor(btnHovered ? sf::Color(238, 232, 206) : sf::Color(226, 211, 182));
+        btn.setOutlineColor(sf::Color(46, 130, 66));
+    }
+    else
+    {
+        btn.setFillColor(btnHovered ? sf::Color(255, 248, 242) : sf::Color(250, 238, 234));
+        btn.setOutlineColor(sf::Color(186, 48, 42));
+    }
+    btn.setOutlineThickness(3.f);
+    window.draw(btn);
+
+    std::string btnText = isWin ? "PLAY AGAIN (R)" : "TRY AGAIN (R)";
+    drawStyledText(window, font, btnText, 19, isWin ? DarkInk : titleCol,
+        isWin ? DarkInk : titleCol, 0.f,
+        btnRect.position.x + btnRect.size.x / 2.f,
+        btnRect.position.y + btnRect.size.y / 2.f - 2.f, true, true);
 }
 
 // ============================================================
@@ -1739,6 +1822,13 @@ bool handleUiTap(sf::RenderWindow& window, sf::Vector2f pos)
         return false;
     }
 
+    // Centered Win / Lose banner restart button
+    if ((gameState == won || gameState == lost) && endBannerButtonRect().contains(pos))
+    {
+        startNewGame(rows, cols, totalMines);
+        return true;
+    }
+
     // In-game HUD buttons
     if (levelTabRect(0).contains(pos))
     {
@@ -2103,6 +2193,7 @@ int main()
             drawBlueprintBackground(window);
             drawTopBar(window, font, pointerPos);
             drawBoard(window, font, pointerPos);
+            drawEndBanner(window, font, pointerPos);
 
             sf::RectangleShape footer({ 1020.f, 28.f });
             footer.setOrigin({ 510.f, 14.f });
