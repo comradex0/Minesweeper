@@ -6,6 +6,17 @@ The player faces a grid of hidden squares, some of which contain mines. Clicking
 
 Semester project for Programming Fundamentals at FAST-NUCES.
 
+## 🎮 Download & Play
+
+Want to try the game?
+
+[**Download and Play the Game on itch.io**](https://under-mog.itch.io/minesweeper)
+
+Download the latest version, and run the executable to start playing.
+
+Enjoy the game! 🚀
+
+
 ## Features
 
 - Three difficulty levels
