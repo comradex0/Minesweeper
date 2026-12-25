@@ -10,9 +10,8 @@ Semester project for Programming Fundamentals at FAST-NUCES.
 
 Want to try the game?
 
-<a href="https://under-mog.itch.io/minesweeper" target="_blank" rel="noopener noreferrer">
-  <strong>🎮 Download and Play the Game on itch.io</strong>
-</a>
+ctrl + click the following link.
+[🎮 **Download and Play the Game on itch.io**](https://under-mog.itch.io/minesweeper)
 
 Download the latest version, and run the executable to start playing.
 
